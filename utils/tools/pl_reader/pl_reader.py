@@ -42,6 +42,8 @@ PN_RE = re.compile(r"^[A-Z0-9][A-Z0-9.]*-?[A-Z0-9]*$")
 # Part numbers of parts OpenHornet designs (printed, cut, machined, its PCBs);
 # anything else is a commercial off-the-shelf (COTS) part you buy.
 OPENHORNET_PREFIXES = ("OH", "ABSIS")
+# McMaster-Carr catalog numbers: digits, one or two letters, digits (91249A151, 7658K16).
+MCMASTER_RE = re.compile(r"^\d{1,5}[A-Z]{1,2}\d{1,4}$")
 LINE_TOLERANCE = 3  # points; words closer than this vertically share a line
 
 
@@ -500,6 +502,10 @@ def is_cots(part_number: str) -> bool:
     return not part_number.strip().upper().startswith(OPENHORNET_PREFIXES)
 
 
+def is_mcmaster(part_number: str) -> bool:
+    return bool(MCMASTER_RE.match(part_number.strip().upper()))
+
+
 def is_pcb(o: "OrderLine") -> bool:
     """A circuit board: an ABSIS board or a line described as a PCB."""
     return o.part_number.upper().startswith("ABSIS") or o.description.upper().startswith("PCB")
@@ -534,6 +540,8 @@ def main(argv: list[str] | None = None) -> int:
                     help=f"folder with the drawing PDFs (default: {default_root})")
     ap.add_argument("--cots-only", action="store_true",
                     help="list only commercial off-the-shelf parts (leave out OH... and ABSIS... parts you make)")
+    ap.add_argument("--mcmaster", metavar="FILE",
+                    help="write McMaster-Carr part numbers to this CSV instead of the main output")
     ap.add_argument("--no-expand", action="store_true",
                     help="list sub-assemblies as single lines instead of expanding their parts lists")
     args = ap.parse_args(argv)
@@ -544,6 +552,13 @@ def main(argv: list[str] | None = None) -> int:
         # Keep sub-assemblies that could not be expanded: they hide COTS
         # hardware. PCBs and their parts are not hardware, so they go.
         lines = [o for o in lines if (is_cots(o.part_number) or o.unexpanded) and not is_pcb(o)]
+
+    if args.mcmaster:
+        mcmaster = [o for o in lines if is_mcmaster(o.part_number)]
+        lines = [o for o in lines if not is_mcmaster(o.part_number)]
+        with open(args.mcmaster, "w", newline="", encoding="utf-8-sig") as f:
+            write_csv(mcmaster, f)
+        print(f"wrote {len(mcmaster)} McMaster-Carr parts to {args.mcmaster}", file=sys.stderr)
 
     if args.output:
         # utf-8-sig so Excel opens symbols such as the degree sign correctly.

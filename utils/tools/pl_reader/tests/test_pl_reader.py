@@ -82,3 +82,10 @@ def test_cots_only():
     assert not pl_reader.is_cots("OH4A4A1-11")
     assert not pl_reader.is_cots("OHC0003-18FLGB1")
     assert not pl_reader.is_cots("ABSIS001")
+
+
+def test_mcmaster_numbers():
+    for pn in ("91249A151", "7658K16", "9414T3", "1368A15", "7900T707"):
+        assert pl_reader.is_mcmaster(pn)
+    for pn in ("1938", "AT503M", "S1AL", "39-01-2041", "B09V6WY1SD", "OH4A9-100"):
+        assert not pl_reader.is_mcmaster(pn)

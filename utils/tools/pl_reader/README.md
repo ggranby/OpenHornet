@@ -29,6 +29,8 @@ python utils/tools/pl_reader/pl_reader.py OH4A4A1 OH4A5A1 -o left_console_panels
   OpenHornet assemblies are still counted, because assemblies are broken down into their parts
   first. An assembly whose parts list can't be found stays in the list with a note, so the COTS
   parts inside it aren't silently lost.
+- `--mcmaster FILE` puts parts with McMaster-Carr catalog numbers (digits, one or two letters,
+  digits, such as `91249A151`) in their own CSV; everything else stays in the main output.
 - `--no-expand` lists sub-assemblies as single lines instead of their parts.
 - `--release-dir PATH` reads drawings from another folder.
 
@@ -113,8 +115,8 @@ Not built yet; listed to guide later work.
 
 - **Inventory subtraction**: feed in a CSV of parts you already have and output only what is
   still needed to finish.
-- **Vendor column** (McMaster-Carr, DigiKey, Mouser, Amazon, ...) worked out from part number
-  patterns, with one sheet or file per vendor.
+- **Vendor column** for other vendors (DigiKey, Mouser, Amazon, ...) worked out from part number
+  patterns, with one file per vendor, like `--mcmaster` does for McMaster-Carr.
 - **Order links**: a URL per part (e.g. McMaster product page) for one-click ordering.
 - **Pack sizes and spares**: round up to the vendor's pack quantity, add a spare percentage for
   small hardware.
