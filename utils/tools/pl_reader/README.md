@@ -23,9 +23,9 @@ python utils/tools/pl_reader/pl_reader.py OH4A4A1 OH4A5A1 -o left_console_panels
   give the full number (`OH4A4A1-1`) or a sub-assembly (`OH4A2A1-200`).
 - Add `:QTY` to build more than one: `OH4A4A1:2`.
 - Leave out `-o` to print the CSV to the screen.
-- `--cots-only` keeps only commercial off-the-shelf (COTS) parts, the ones you buy. It leaves
-  out every part with an OpenHornet part number (`OH...`, `OHC...`) and the ABSIS boards
-  (`ABSIS...`): printed, cut and machined parts, OpenHornet PCBs and knobs. COTS parts inside
+- `--cots-only` keeps only commercial off-the-shelf (COTS) hardware, the parts you buy. It leaves
+  out every part with an OpenHornet part number (`OH...`, `OHC...`): printed, cut and machined
+  parts and knobs. It also leaves out PCBs (ABSIS boards and lines described as `PCB`). COTS parts inside
   OpenHornet assemblies are still counted, because assemblies are broken down into their parts
   first. An assembly whose parts list can't be found stays in the list with a note, so the COTS
   parts inside it aren't silently lost.

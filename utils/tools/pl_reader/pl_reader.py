@@ -500,6 +500,11 @@ def is_cots(part_number: str) -> bool:
     return not part_number.strip().upper().startswith(OPENHORNET_PREFIXES)
 
 
+def is_pcb(o: "OrderLine") -> bool:
+    """A circuit board: an ABSIS board or a line described as a PCB."""
+    return o.part_number.upper().startswith("ABSIS") or o.description.upper().startswith("PCB")
+
+
 def write_csv(lines: list[OrderLine], out) -> None:
     writer = csv.writer(out)
     writer.writerow(["Part Number", "Description", "Material", "Qty", "Used In", "Note"])
@@ -536,8 +541,9 @@ def main(argv: list[str] | None = None) -> int:
     lib = Library(args.release_dir)
     lines, problems = build_order(lib, args.assemblies, expand=not args.no_expand)
     if args.cots_only:
-        # Keep sub-assemblies that could not be expanded: they hide COTS parts.
-        lines = [o for o in lines if is_cots(o.part_number) or o.unexpanded]
+        # Keep sub-assemblies that could not be expanded: they hide COTS
+        # hardware. PCBs and their parts are not hardware, so they go.
+        lines = [o for o in lines if (is_cots(o.part_number) or o.unexpanded) and not is_pcb(o)]
 
     if args.output:
         # utf-8-sig so Excel opens symbols such as the degree sign correctly.
