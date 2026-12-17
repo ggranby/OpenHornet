@@ -23,6 +23,12 @@ python utils/tools/pl_reader/pl_reader.py OH4A4A1 OH4A5A1 -o left_console_panels
   give the full number (`OH4A4A1-1`) or a sub-assembly (`OH4A2A1-200`).
 - Add `:QTY` to build more than one: `OH4A4A1:2`.
 - Leave out `-o` to print the CSV to the screen.
+- `--cots-only` keeps only commercial off-the-shelf (COTS) parts, the ones you buy. It leaves
+  out every part with an OpenHornet part number (`OH...`, `OHC...`) and the ABSIS boards
+  (`ABSIS...`): printed, cut and machined parts, OpenHornet PCBs and knobs. COTS parts inside
+  OpenHornet assemblies are still counted, because assemblies are broken down into their parts
+  first. An assembly whose parts list can't be found stays in the list with a note, so the COTS
+  parts inside it aren't silently lost.
 - `--no-expand` lists sub-assemblies as single lines instead of their parts.
 - `--release-dir PATH` reads drawings from another folder.
 
@@ -40,6 +46,7 @@ One row per part number, sorted by part number:
 | Material    | From the parts list (`ACRL`, `PETG`, `SS`, `N/A`, ...)             |
 | Qty         | Total needed for everything you asked for                          |
 | Used In     | Drawing numbers whose parts lists call for it                      |
+| Note        | Set on a sub-assembly whose parts list could not be found          |
 
 The file is UTF-8 with a byte order mark so Excel shows symbols correctly.
 
@@ -71,8 +78,8 @@ Things it does **not** do yet:
 - Some drawings label a sub-assembly sheet with the wrong number or no number at all (for
   example `OH4A9-100`, `OH5A5A1-201`). Those sub-assemblies cannot be matched to their sheet,
   so they are listed as one line and named in a warning: check their drawing by hand.
-- Parts printed in the CSV include parts you make (3D prints, laser-cut plates, PCBs) as well
-  as parts you buy. Use the Material column to tell them apart for now.
+- Without `--cots-only`, the CSV mixes parts you make (3D prints, laser-cut plates, PCBs) with
+  parts you buy. `--cots-only` decides by part number prefix only.
 - PCBs (`ABSIS...`, `OH...-10` boards) are listed as single parts; their electronic BOMs are
   not read.
 - Drawing notes are not read. Some drawings say a part comes with another (for example a nut
@@ -84,8 +91,8 @@ Not built yet; listed to guide later work.
 
 ### Reader
 
-- Split **make vs. buy**: flag 3D printed, laser cut, PCB and OpenHornet-numbered parts
-  separately from purchased hardware.
+- A **make list** to go with `--cots-only`: OpenHornet parts grouped by how they are made
+  (FDM, resin, laser cut, PCB), with the manufacturing file for each.
 - Read drawing **notes** such as "included with their respective switches, should not be
   ordered separately", and drop or mark those lines.
 - Read **PCB BOMs** (KiCad/JLCPCB outputs in `ECAD/`) so the through-hole parts you solder

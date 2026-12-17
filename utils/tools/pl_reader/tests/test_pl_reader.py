@@ -72,5 +72,13 @@ def test_csv_output(lib, tmp_path):
     with open(out, "w", newline="", encoding="utf-8-sig") as f:
         pl_reader.write_csv(lines, f)
     rows = out.read_text(encoding="utf-8-sig").splitlines()
-    assert rows[0] == "Part Number,Description,Material,Qty,Used In"
-    assert '90760A007,"NUT, JAM, #6-32, STEEL",STL,2,OH4A4A1-1' in rows
+    assert rows[0] == "Part Number,Description,Material,Qty,Used In,Note"
+    assert '90760A007,"NUT, JAM, #6-32, STEEL",STL,2,OH4A4A1-1,' in rows
+
+
+def test_cots_only():
+    assert pl_reader.is_cots("91249A151")
+    assert pl_reader.is_cots("S1AL")
+    assert not pl_reader.is_cots("OH4A4A1-11")
+    assert not pl_reader.is_cots("OHC0003-18FLGB1")
+    assert not pl_reader.is_cots("ABSIS001")

@@ -39,6 +39,9 @@ NAME_PN_RE = re.compile(r"^([A-Z0-9][A-Z0-9.]*(?:-[A-Z0-9]+)?)\s+-\s", re.IGNORE
 VIEW_LABEL_RE = re.compile(r"^-(\d+[A-Z]?)$")
 ITEM_RE = re.compile(r"^\d+(\.\d+)*$")  # 3, or 3.1 in an indented parts list
 PN_RE = re.compile(r"^[A-Z0-9][A-Z0-9.]*-?[A-Z0-9]*$")
+# Part numbers of parts OpenHornet designs (printed, cut, machined, its PCBs);
+# anything else is a commercial off-the-shelf (COTS) part you buy.
+OPENHORNET_PREFIXES = ("OH", "ABSIS")
 LINE_TOLERANCE = 3  # points; words closer than this vertically share a line
 
 
@@ -441,6 +444,9 @@ class OrderLine:
     qty: float = 0
     other_qty: list[str] = field(default_factory=list)
     used_in: list[str] = field(default_factory=list)
+    # A sub-assembly whose parts list could not be found, so the parts inside
+    # it (printed and COTS) are not in the list.
+    unexpanded: bool = False
 
 
 def build_order(lib: Library, requests: list[tuple[str, float]], expand: bool = True):
@@ -464,13 +470,14 @@ def build_order(lib: Library, requests: list[tuple[str, float]], expand: bool = 
                     qty = 1
                 add(sub, mult * qty, path + (sub.dwg_no,))
                 continue
-            if expand and line.description.upper().startswith(("ASSY", "PRE-ASSY")) and pn.upper() not in totals:
+            unexpanded = expand and line.description.upper().startswith(("ASSY", "PRE-ASSY"))
+            if unexpanded and pn.upper() not in totals:
                 problems.append(f"no parts list found for sub-assembly {pn} ({line.description}, "
                                 f"used in {sheet.dwg_no}); listed as one part")
             key = pn.upper()
             o = totals.get(key)
             if o is None:
-                o = totals[key] = OrderLine(pn, line.description, line.material)
+                o = totals[key] = OrderLine(pn, line.description, line.material, unexpanded=unexpanded)
             if qty is None:
                 o.other_qty.append(f"{line.qty} x{mult:g}" if mult != 1 else line.qty)
             else:
@@ -488,14 +495,20 @@ def build_order(lib: Library, requests: list[tuple[str, float]], expand: bool = 
     return list(totals.values()), problems
 
 
+def is_cots(part_number: str) -> bool:
+    """True for a bought part: anything without an OpenHornet part number."""
+    return not part_number.strip().upper().startswith(OPENHORNET_PREFIXES)
+
+
 def write_csv(lines: list[OrderLine], out) -> None:
     writer = csv.writer(out)
-    writer.writerow(["Part Number", "Description", "Material", "Qty", "Used In"])
+    writer.writerow(["Part Number", "Description", "Material", "Qty", "Used In", "Note"])
     for o in sorted(lines, key=lambda o: o.part_number):
         qty = f"{o.qty:g}" if o.qty else ""
         if o.other_qty:
             qty = " + ".join(([qty] if qty else []) + o.other_qty)
-        writer.writerow([o.part_number, o.description, o.material, qty, "; ".join(o.used_in)])
+        note = "Parts list not found: check this drawing for the parts inside it" if o.unexpanded else ""
+        writer.writerow([o.part_number, o.description, o.material, qty, "; ".join(o.used_in), note])
 
 
 def parse_request(text: str) -> tuple[str, float]:
@@ -514,12 +527,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-o", "--output", help="CSV file to write (default: print to the screen)")
     ap.add_argument("--release-dir", type=Path, default=default_root,
                     help=f"folder with the drawing PDFs (default: {default_root})")
+    ap.add_argument("--cots-only", action="store_true",
+                    help="list only commercial off-the-shelf parts (leave out OH... and ABSIS... parts you make)")
     ap.add_argument("--no-expand", action="store_true",
                     help="list sub-assemblies as single lines instead of expanding their parts lists")
     args = ap.parse_args(argv)
 
     lib = Library(args.release_dir)
     lines, problems = build_order(lib, args.assemblies, expand=not args.no_expand)
+    if args.cots_only:
+        # Keep sub-assemblies that could not be expanded: they hide COTS parts.
+        lines = [o for o in lines if is_cots(o.part_number) or o.unexpanded]
 
     if args.output:
         # utf-8-sig so Excel opens symbols such as the degree sign correctly.
